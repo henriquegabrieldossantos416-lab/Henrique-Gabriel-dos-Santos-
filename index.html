@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Joga Aí - Jogos grátis no navegador</title>
+<meta name="description" content="Joga Aí: jogos grátis para jogar no navegador, sem instalar nada. Cobrinha, 2048, Jogo da Velha, Memória, Quebra-Tijolos, Pong e mais.">
+<meta name="theme-color" content="#4F3DFF">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Joga Aí - Jogos grátis no navegador">
+<meta property="og:description" content="Joga Aí: jogos grátis para jogar no navegador, sem instalar nada. Cobrinha, 2048, Jogo da Velha, Memória, Quebra-Tijolos, Pong e mais.">
+<meta property="og:locale" content="pt_BR">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@400;600;800&display=swap">
+<style>html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>
+:root {
+  /* Layout: cabeçalho simples, busca e filtros no topo, grade de cartões; cada jogo abre em tela própria com placar. */
+  --bg: #F1F0FF;
+  --surface: #FFFFFF;
+  --ink: #16142E;
+  --muted: #5E5B80;
+  --line: #D9D6F5;
+  --accent: #4F3DFF;
+  --on-accent: #FFFFFF;
+  --screen: #14122B;
+  --r: 18px;
+  --display: 'Baloo 2', 'Trebuchet MS', system-ui, sans-serif;
+  --text: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #100F23; --surface: #1B1A38; --ink: #EFEEFF; --muted: #A3A0CC;
+    --line: #2E2C57; --accent: #8C7DFF; --on-accent: #0F0D26; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #100F23; --surface: #1B1A38; --ink: #EFEEFF; --muted: #A3A0CC;
+  --line: #2E2C57; --accent: #8C7DFF; --on-accent: #0F0D26; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.5 var(--text);
+  padding-block: 20px 44px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1040px; margin: 0 auto; }
+button, input { font-family: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+.logo { display: flex; align-items: center; gap: 10px; font: 700 26px/1 var(--display); letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
+.logo svg { width: 36px; height: 36px; display: block; }
+.top small { color: var(--muted); font-weight: 600; }
+
+h1 { font: 700 clamp(30px, 6vw, 46px)/1.05 var(--display); margin: 0 0 8px; text-wrap: balance; letter-spacing: -.01em; }
+.lead { color: var(--muted); margin: 0 0 20px; max-width: 52ch; }
+
+.tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
+.search { flex: 1 1 220px; min-width: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 11px 18px; font-size: 16px; }
+.search::placeholder { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 7px 15px; border-radius: 999px; font: 800 14px var(--text); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.card { display: flex; flex-direction: column; gap: 8px; min-width: 0; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 8px 12px; transition: transform .15s, border-color .15s; }
+.card:hover { transform: translateY(-3px); border-color: var(--accent); }
+.thumb { display: block; aspect-ratio: 3 / 2; border-radius: 12px; overflow: hidden; }
+.thumb svg { display: block; width: 100%; height: 100%; }
+.meta { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 0 4px; }
+.meta strong { font: 700 18px/1.2 var(--display); }
+.tag { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.rec { padding: 0 4px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.empty { color: var(--muted); grid-column: 1 / -1; }
+.foot { margin-top: 36px; color: var(--muted); font-size: 14px; }
+
+/* tela do jogo */
+.play { max-width: 520px; margin: 0 auto; }
+.bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.bar h2 { font: 700 26px/1 var(--display); margin: 0; flex: 1 1 auto; min-width: 0; }
+.scores { display: flex; gap: 14px; font-weight: 800; color: var(--muted); font-size: 14px; }
+.scores b { color: var(--ink); font: 700 22px var(--display); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 12px; padding: 10px 18px; font: 800 15px var(--text); cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.how { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; margin-top: 14px; color: var(--muted); }
+.how p { margin: 0; min-width: 0; }
+
+.stage { position: relative; width: 100%; max-width: 480px; margin: 0 auto; border-radius: var(--r); overflow: hidden; background: var(--screen); }
+.stage canvas { display: block; width: 100%; height: auto; }
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background: rgba(20, 18, 43, .8); color: #fff; z-index: 2; }
+.overlay h3 { margin: 0; font: 700 30px/1.1 var(--display); }
+.overlay p { margin: 0 0 6px; color: #D9D6F5; max-width: 30ch; }
+
+.ttt, .mem, .g2048 { display: grid; gap: 10px; padding: 14px; }
+.ttt { grid-template-columns: repeat(3, 1fr); }
+.mem, .g2048 { grid-template-columns: repeat(4, 1fr); }
+.ttt button { aspect-ratio: 1; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .09); color: #fff; font: 700 clamp(40px, 14vw, 72px)/1 var(--display); cursor: pointer; }
+.ttt .x { color: #FF5C8A; } .ttt .o { color: #5CF2C4; }
+.mc { aspect-ratio: 1; border: 0; border-radius: 14px; background: #2E2C57; font: 700 clamp(26px, 9vw, 46px)/1 var(--text); cursor: pointer; }
+.mc.up, .mc.done { background: #fff; }
+.mc.done { opacity: .5; }
+.tile { aspect-ratio: 1; border-radius: 12px; display: grid; place-items: center; font: 700 clamp(18px, 7vw, 34px) var(--display); background: rgba(255, 255, 255, .09); color: #fff; }
+.arena { position: relative; aspect-ratio: 4 / 3; touch-action: manipulation; }
+.arena .hud { position: absolute; left: 14px; top: 10px; color: #fff; font: 800 15px var(--text); font-variant-numeric: tabular-nums; }
+.target { position: absolute; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: radial-gradient(circle, #fff 0 18%, #FF5C8A 18% 38%, #fff 38% 58%, #FF5C8A 58% 100%); }
+
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="#" aria-label="Joga Aí, página inicial">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#4F3DFF"/><path d="M9 14h18a5 5 0 0 1 5 5v1a5 5 0 0 1-9 3l-1-1h-8l-1 1a5 5 0 0 1-9-3v-1a5 5 0 0 1 5-5z" fill="#fff"/><path d="M12 17v5M9.5 19.5h5" stroke="#4F3DFF" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="24" cy="18.5" r="1.6" fill="#FF5C8A"/><circle cx="27" cy="21.5" r="1.6" fill="#17B890"/></svg>
+      Joga Aí
+    </a>
+    <small>Grátis · sem cadastro</small>
+  </header>
+
+  <main id="home">
+    <h1>Jogue agora, sem instalar nada</h1>
+    <p class="lead" id="lead">Jogos rápidos que rodam direto no navegador, no computador ou no celular.</p>
+    <div class="tools">
+      <input class="search" id="q" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo" autocomplete="off">
+      <div class="chips" id="chips" role="group" aria-label="Categorias"></div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="foot">Seus recordes ficam salvos neste aparelho.</p>
+  </main>
+
+  <section class="play" id="play" hidden>
+    <div class="bar">
+      <button class="btn ghost" id="back" type="button">← Voltar</button>
+      <h2 id="gtitle"></h2>
+      <div class="scores"><span>Pontos<b id="sc">0</b></span><span>Recorde<b id="bs">0</b></span></div>
+    </div>
+    <div class="stage" id="stage"></div>
+    <div class="how">
+      <p id="how"></p>
+      <button class="btn ghost" id="restart" type="button">Reiniciar</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var store = {
+    get: function (k) { try { return Number(localStorage.getItem('ja:' + k)) || 0; } catch (e) { return 0; } },
+    set: function (k, v) { try { localStorage.setItem('ja:' + k, String(v)); } catch (e) {} }
+  };
+  var home = $('#home'), play = $('#play'), stage = $('#stage'), grid = $('#grid');
+  var scoreEl = $('#sc'), bestEl = $('#bs');
+  var cleanups = [], current = null, score = 0, best = 0;
+
+  function mk(tag, attrs, html) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  var rnd = function (n) { return Math.floor(Math.random() * n); };
+  function on(t, ev, f, o) { t.addEventListener(ev, f, o); cleanups.push(function () { t.removeEventListener(ev, f, o); }); }
+  function loop(fn) {
+    var id, last = performance.now();
+    var tick = function (now) { var dt = Math.min(0.05, (now - last) / 1000); last = now; fn(dt); id = requestAnimationFrame(tick); };
+    id = requestAnimationFrame(tick);
+    cleanups.push(function () { cancelAnimationFrame(id); });
+  }
+  function later(fn, ms) { var id = setTimeout(fn, ms); cleanups.push(function () { clearTimeout(id); }); return id; }
+  function every(fn, ms) { var id = setInterval(fn, ms); cleanups.push(function () { clearInterval(id); }); return id; }
+  function stopGame() { cleanups.forEach(function (f) { f(); }); cleanups = []; stage.innerHTML = ''; stage.style.touchAction = ''; }
+  function setScore(n) {
+    score = n; scoreEl.textContent = n;
+    if (n > best) { best = n; store.set(current.id, n); bestEl.textContent = n; }
+  }
+  function overlay(title, sub, label, cb) {
+    var o = mk('div', { 'class': 'overlay' });
+    var h = mk('h3'); h.textContent = title;
+    var p = mk('p'); p.textContent = sub;
+    var b = mk('button', { 'class': 'btn', type: 'button' }); b.textContent = label;
+    b.onclick = function () { o.remove(); if (cb) cb(); };
+    o.appendChild(h); o.appendChild(p); o.appendChild(b); stage.appendChild(o);
+  }
+  function swipe(el, fn) {
+    var sx = 0, sy = 0;
+    on(el, 'touchstart', function (e) { var t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+    on(el, 'touchend', function (e) {
+      var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+      if (Math.abs(dx) > Math.abs(dy)) fn(dx > 0 ? 'r' : 'l'); else fn(dy > 0 ? 'd' : 'u');
+    }, { passive: true });
+  }
+  function rr(x, a, b, w, h, r) {
+    x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r);
+    x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); x.fill();
+  }
+  var DIRS = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
+  var KEYDIR = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r', w: 'u', s: 'd', a: 'l', d: 'r', W: 'u', S: 'd', A: 'l', D: 'r' };
+
+  /* ---------- 1. Cobrinha ---------- */
+  function snake(st) {
+    var N = 20, S = 24, c = mk('canvas', { width: N * S, height: N * S }), x = c.getContext('2d');
+    st.style.touchAction = 'none'; st.appendChild(c);
+    var body, dir, next, food, acc, step, running = false;
+    function place() { do { food = { x: rnd(N), y: rnd(N) }; } while (body.some(function (b) { return b.x === food.x && b.y === food.y; })); }
+    function reset() { body = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }]; dir = { x: 1, y: 0 }; next = dir; acc = 0; step = 0.12; setScore(0); place(); }
+    function turn(dx, dy) { if (dx === -dir.x && dy === -dir.y) return; next = { x: dx, y: dy }; }
+    function tick() {
+      dir = next;
+      var h = { x: body[0].x + dir.x, y: body[0].y + dir.y };
+      if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || body.some(function (b) { return b.x === h.x && b.y === h.y; })) {
+        running = false;
+        overlay('Fim de jogo', 'Pontos: ' + score, 'Jogar de novo', function () { reset(); running = true; });
+        return;
+      }
+      body.unshift(h);
+      if (h.x === food.x && h.y === food.y) { setScore(score + 10); step = Math.max(0.06, step - 0.002); place(); } else body.pop();
+    }
+    function draw() {
+      x.fillStyle = '#14122B'; x.fillRect(0, 0, N * S, N * S);
+      x.fillStyle = 'rgba(255,255,255,.04)';
+      for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) if ((i + j) % 2) x.fillRect(i * S, j * S, S, S);
+      x.fillStyle = '#FFD84D'; x.beginPath(); x.arc(food.x * S + S / 2, food.y * S + S / 2, S * 0.32, 0, 7); x.fill();
+      body.forEach(function (b, k) { x.fillStyle = k ? '#17B890' : '#5CF2C4'; rr(x, b.x * S + 2, b.y * S + 2, S - 4, S - 4, 7); });
+    }
+    on(document, 'keydown', function (e) { var d = KEYDIR[e.key]; if (d) { e.preventDefault(); turn(DIRS[d][0], DIRS[d][1]); } });
+    swipe(c, function (d) { turn(DIRS[d][0], DIRS[d][1]); });
+    loop(function (dt) {
+      if (running) { acc += dt; while (acc >= step) { acc -= step; tick(); if (!running) break; } }
+      draw();
+    });
+    reset();
+    overlay('Cobrinha', 'Use as setas ou deslize o dedo na tela.', 'Jogar', function () { running = true; });
+  }
+
+  /* ---------- 2. Jogo da Velha ---------- */
+  function velha(st) {
+    var L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    function win(b) {
+      for (var i = 0; i < L.length; i++) { var l = L[i]; if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return b[l[0]]; }
+      return b.every(Boolean) ? 'T' : null;
+    }
+    function mm(b, p) {
+      var w = win(b); if (w === 'O') return 1; if (w === 'X') return -1; if (w === 'T') return 0;
+      var bst = p === 'O' ? -2 : 2;
+      for (var i = 0; i < 9; i++) if (!b[i]) {
+        b[i] = p; var v = mm(b, p === 'O' ? 'X' : 'O'); b[i] = '';
+        if (p === 'O' ? v > bst : v < bst) bst = v;
+      }
+      return bst;
+    }
+    function cpu(b) {
+      var free = []; for (var i = 0; i < 9; i++) if (!b[i]) free.push(i);
+      if (Math.random() < 0.25) return free[rnd(free.length)];
+      var bi = free[0], bv = -2;
+      free.forEach(function (i) { b[i] = 'O'; var v = mm(b, 'X'); b[i] = ''; if (v > bv) { bv = v; bi = i; } });
+      return bi;
+    }
+    var box = mk('div', { 'class': 'ttt' }); st.appendChild(box);
+    var b, lock, wins = 0;
+    function paint() {
+      box.innerHTML = '';
+      b.forEach(function (v, i) {
+        var k = mk('button', { type: 'button', 'class': v === 'X' ? 'x' : v === 'O' ? 'o' : '', 'aria-label': 'Casa ' + (i + 1) });
+        k.textContent = v; k.onclick = function () { pick(i); }; box.appendChild(k);
+      });
+    }
+    function end(r) {
+      lock = true;
+      if (r === 'X') { wins++; setScore(wins); }
+      overlay(r === 'X' ? 'Você venceu!' : r === 'O' ? 'A máquina venceu' : 'Empate', 'Vitórias: ' + wins, 'Próxima rodada', round);
+    }
+    function pick(i) {
+      if (lock || b[i]) return;
+      b[i] = 'X'; paint();
+      var r = win(b); if (r) { end(r); return; }
+      lock = true;
+      later(function () { b[cpu(b)] = 'O'; paint(); lock = false; var r2 = win(b); if (r2) end(r2); }, 350);
+    }
+    function round() { b = Array(9).fill(''); lock = false; paint(); }
+    round();
+  }
+
+  /* ---------- 3. Memória ---------- */
+  function memoria(st) {
+    var sym = ['●', '▲', '■', '◆', '★', '♥', '♣', '♠'];
+    var col = ['#FF5C8A', '#17B890', '#FFB020', '#4F9DFF', '#B36BFF', '#FF7A45', '#2BC4D9', '#8FD14F'];
+    var box = mk('div', { 'class': 'mem' }); st.appendChild(box);
+    var deck, open, lock, moves, found;
+    function paint() {
+      box.innerHTML = '';
+      deck.forEach(function (c, i) {
+        var k = mk('button', { type: 'button', 'class': 'mc' + (c.up ? ' up' : '') + (c.done ? ' done' : ''), 'aria-label': 'Carta ' + (i + 1) });
+        if (c.up || c.done) { k.textContent = sym[c.id]; k.style.color = col[c.id]; }
+        k.onclick = function () { flip(i); }; box.appendChild(k);
+      });
+    }
+    function flip(i) {
+      var c = deck[i];
+      if (lock || c.up || c.done) return;
+      c.up = true; open.push(i); paint();
+      if (open.length < 2) return;
+      moves++;
+      var a = open[0], d = open[1];
+      if (deck[a].id === deck[d].id) {
+        deck[a].done = deck[d].done = true; open = []; found++; setScore(score + 100); paint();
+        if (found === 8) later(function () { overlay('Você venceu!', 'Jogadas: ' + moves, 'Jogar de novo', deal); }, 400);
+      } else {
+        lock = true; setScore(Math.max(0, score - 5));
+        later(function () { deck[a].up = deck[d].up = false; open = []; lock = false; paint(); }, 700);
+      }
+    }
+    function deal() {
+      var ids = [0, 1, 2, 3, 4, 5, 6, 7];
+      deck = ids.concat(ids).sort(function () { return Math.random() - 0.5; }).map(function (id) { return { id: id, up: false, done: false }; });
+      open = []; lock = false; moves = 0; found = 0; setScore(0); paint();
+    }
+    deal();
+  }
+
+  /* ---------- 4. 2048 ---------- */
+  function g2048(st) {
+    st.style.touchAction = 'none';
+    var box = mk('div', { 'class': 'g2048' }); st.appendChild(box);
+    var g, over;
+    function add() {
+      var e = []; g.forEach(function (v, i) { if (!v) e.push(i); });
+      if (e.length) g[e[rnd(e.length)]] = Math.random() < 0.9 ? 2 : 4;
+    }
+    function line(a) {
+      var v = a.filter(Boolean), gain = 0;
+      for (var i = 0; i < v.length - 1; i++) if (v[i] === v[i + 1]) { v[i] *= 2; gain += v[i]; v.splice(i + 1, 1); }
+      while (v.length < 4) v.push(0);
+      return [v, gain];
+    }
+    function canMove() {
+      if (g.some(function (v) { return !v; })) return true;
+      for (var i = 0; i < 16; i++) {
+        if (i % 4 < 3 && g[i] === g[i + 1]) return true;
+        if (i < 12 && g[i] === g[i + 4]) return true;
+      }
+      return false;
+    }
+    function paint() {
+      box.innerHTML = '';
+      g.forEach(function (v) {
+        var t = mk('div', { 'class': 'tile' });
+        if (v) {
+          var lv = Math.log2(v);
+          t.textContent = v; t.style.background = 'hsl(' + (262 + lv * 22) + ' 78% ' + Math.max(34, 80 - lv * 4.5) + '%)';
+          t.style.color = lv < 3 ? '#14122B' : '#fff';
+          if (v >= 1024) t.style.fontSize = 'clamp(14px,5.4vw,26px)';
+        }
+        box.appendChild(t);
+      });
+    }
+    function move(d) {
+      if (over) return;
+      var moved = false, gain = 0;
+      for (var k = 0; k < 4; k++) {
+        var idx = [0, 1, 2, 3].map(function (j) { return (d === 'l' || d === 'r') ? k * 4 + j : j * 4 + k; });
+        if (d === 'r' || d === 'd') idx.reverse();
+        var res = line(idx.map(function (i) { return g[i]; }));
+        gain += res[1];
+        idx.forEach(function (i, j) { if (g[i] !== res[0][j]) { moved = true; g[i] = res[0][j]; } });
+      }
+      if (!moved) return;
+      add(); setScore(score + gain); paint();
+      if (!canMove()) { over = true; overlay('Fim de jogo', 'Pontos: ' + score, 'Jogar de novo', start); }
+    }
+    function start() { g = Array(16).fill(0); over = false; add(); add(); setScore(0); paint(); }
+    on(document, 'keydown', function (e) { var d = KEYDIR[e.key]; if (d) { e.preventDefault(); move(d); } });
+    swipe(box, move);
+    start();
+  }
+
+  /* ---------- 5. Quebra-Tijolos ---------- */
+  function tijolos(st) {
+    var W = 480, H = 600, c = mk('canvas', { width: W, height: H }), x = c.getContext('2d');
+    st.style.touchAction = 'none'; st.appendChild(c);
+    var P = { x: W / 2, y: H - 44, w: 90, h: 12 }, B = { x: 0, y: 0, vx: 0, vy: 0, r: 7, stuck: true };
+    var bricks, lives, level, running = false, keys = {}, cols = 8, bw = (W - 40) / cols;
+    var palette = ['#FF5C8A', '#FF7A45', '#FFB020', '#17B890', '#4F9DFF', '#B36BFF'];
+    function build() { bricks = []; for (var r = 0; r < 6; r++) for (var k = 0; k < cols; k++) bricks.push({ x: 20 + k * bw, y: 70 + r * 24, w: bw - 4, h: 18, r: r, alive: true }); }
+    function stick() { B.stuck = true; B.vx = B.vy = 0; }
+    function launch() {
+      if (!running || !B.stuck) return;
+      B.stuck = false; var s = Math.min(560, 300 + level * 35), a = -Math.PI / 2 + (Math.random() - 0.5) * 0.6;
+      B.vx = Math.cos(a) * s; B.vy = Math.sin(a) * s;
+    }
+    function reset() { level = 1; lives = 3; P.x = W / 2; build(); stick(); setScore(0); }
+    function aim(e) { var r = c.getBoundingClientRect(); P.x = (e.clientX - r.left) * W / r.width; }
+    on(c, 'pointermove', aim);
+    on(c, 'pointerdown', function (e) { aim(e); launch(); });
+    on(document, 'keydown', function (e) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = true; e.preventDefault(); }
+      if (e.key === ' ') { e.preventDefault(); launch(); }
+    });
+    on(document, 'keyup', function (e) { keys[e.key] = false; });
+    function update(dt) {
+      if (keys.ArrowLeft) P.x -= 480 * dt;
+      if (keys.ArrowRight) P.x += 480 * dt;
+      P.x = Math.max(P.w / 2, Math.min(W - P.w / 2, P.x));
+      if (B.stuck) { B.x = P.x; B.y = P.y - B.r - 1; return; }
+      B.x += B.vx * dt; B.y += B.vy * dt;
+      if (B.x < B.r) { B.x = B.r; B.vx = Math.abs(B.vx); }
+      if (B.x > W - B.r) { B.x = W - B.r; B.vx = -Math.abs(B.vx); }
+      if (B.y < B.r) { B.y = B.r; B.vy = Math.abs(B.vy); }
+      if (B.vy > 0 && B.y + B.r >= P.y && B.y + B.r <= P.y + P.h + 10 && Math.abs(B.x - P.x) <= P.w / 2 + B.r) {
+        var s = Math.hypot(B.vx, B.vy), t = (B.x - P.x) / (P.w / 2), a = -Math.PI / 2 + t * 1.05;
+        B.vx = Math.cos(a) * s; B.vy = Math.sin(a) * s; B.y = P.y - B.r;
+      }
+      for (var i = 0; i < bricks.length; i++) {
+        var b = bricks[i];
+        if (!b.alive) continue;
+        if (B.x + B.r > b.x && B.x - B.r < b.x + b.w && B.y + B.r > b.y && B.y - B.r < b.y + b.h) {
+          b.alive = false; setScore(score + 10);
+          var ox = Math.min(B.x + B.r - b.x, b.x + b.w - (B.x - B.r)), oy = Math.min(B.y + B.r - b.y, b.y + b.h - (B.y - B.r));
+          if (ox < oy) B.vx = -B.vx; else B.vy = -B.vy;
+          break;
+        }
+      }
+      if (!bricks.some(function (q) { return q.alive; })) { level++; build(); stick(); return; }
+      if (B.y > H + 20) {
+        lives--; stick();
+        if (lives <= 0) { running = false; overlay('Fim de jogo', 'Pontos: ' + score, 'Jogar de novo', function () { reset(); running = true; }); }
+      }
+    }
+    function draw() {
+      x.fillStyle = '#14122B'; x.fillRect(0, 0, W, H);
+      bricks.forEach(function (b) { if (b.alive) { x.fillStyle = palette[b.r]; rr(x, b.x, b.y, b.w, b.h, 5); } });
+      x.fillStyle = '#fff'; rr(x, P.x - P.w / 2, P.y, P.w, P.h, 6);
+      x.beginPath(); x.arc(B.x, B.y, B.r, 0, 7); x.fill();
+      x.fillStyle = '#A3A0CC'; x.font = '700 15px Nunito, sans-serif';
+      x.textAlign = 'left'; x.fillText('Vidas: ' + lives, 20, 32);
+      x.textAlign = 'right'; x.fillText('Nível ' + level, W - 20, 32);
+      if (running && B.stuck) { x.textAlign = 'center'; x.fillText('Toque ou aperte espaço para lançar', W / 2, H - 80); }
+    }
+    loop(function (dt) { if (running) update(dt); draw(); });
+    reset();
+    overlay('Quebra-Tijolos', 'Mova o mouse ou o dedo para guiar a barra.', 'Jogar', function () { running = true; });
+  }
+
+  /* ---------- 6. Pulo Alado ---------- */
+  function pulo(st) {
+    var W = 360, H = 540, GR = 1500, FL = -440, GROUND = H - 50, PW = 56, GAP = 150, R = 14;
+    var c = mk('canvas', { width: W, height: H }), x = c.getContext('2d');
+    st.style.touchAction = 'none'; st.appendChild(c);
+    var bird, pipes, state = 'ready', tt = 0, since = 0;
+    function reset() { bird = { x: 90, y: H / 2, vy: 0 }; pipes = []; since = 999; setScore(0); }
+    function flap() { if (state === 'play') bird.vy = FL; }
+    function die() { state = 'dead'; overlay('Fim de jogo', 'Pilares: ' + score, 'Jogar de novo', function () { reset(); state = 'play'; bird.vy = FL; }); }
+    on(c, 'pointerdown', flap);
+    on(document, 'keydown', function (e) { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); flap(); } });
+    function update(dt) {
+      bird.vy += GR * dt; bird.y += bird.vy * dt; since += 140 * dt;
+      if (since >= 210) { since = 0; pipes.push({ x: W + 10, gy: 140 + rnd(GROUND - 280), passed: false }); }
+      pipes.forEach(function (p) {
+        p.x -= 140 * dt;
+        if (!p.passed && p.x + PW < bird.x) { p.passed = true; setScore(score + 1); }
+      });
+      pipes = pipes.filter(function (p) { return p.x > -PW - 10; });
+      if (bird.y + R > GROUND || bird.y - R < 0) { die(); return; }
+      for (var i = 0; i < pipes.length; i++) {
+        var p = pipes[i];
+        if (bird.x + R - 3 > p.x && bird.x - R + 3 < p.x + PW && (bird.y - R + 3 < p.gy - GAP / 2 || bird.y + R - 3 > p.gy + GAP / 2)) { die(); return; }
+      }
+    }
+    function pillar(p) {
+      x.fillStyle = '#2B2670';
+      x.fillRect(p.x, 0, PW, p.gy - GAP / 2); x.fillRect(p.x, p.gy + GAP / 2, PW, GROUND - (p.gy + GAP / 2));
+      x.fillStyle = '#4A42B5';
+      rr(x, p.x - 5, p.gy - GAP / 2 - 22, PW + 10, 22, 6); rr(x, p.x - 5, p.gy + GAP / 2, PW + 10, 22, 6);
+    }
+    function draw() {
+      var sky = x.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#6B5CF5'); sky.addColorStop(1, '#FFB3C7');
+      x.fillStyle = sky; x.fillRect(0, 0, W, H);
+      pipes.forEach(pillar);
+      x.fillStyle = '#17B890'; x.fillRect(0, GROUND, W, 50);
+      x.fillStyle = '#0B7A63'; x.fillRect(0, GROUND, W, 6);
+      var by = state === 'play' || state === 'dead' ? bird.y : H / 2 + Math.sin(tt * 4) * 8;
+      x.save(); x.translate(bird.x, by);
+      x.rotate(state === 'ready' ? 0 : Math.max(-0.4, Math.min(0.9, bird.vy / 600)));
+      x.fillStyle = '#FF7A45'; x.beginPath(); x.arc(0, 0, R + 2, 0, 7); x.fill();
+      x.fillStyle = '#FFD84D'; x.beginPath(); x.moveTo(R, -2); x.lineTo(R + 11, 3); x.lineTo(R, 7); x.closePath(); x.fill();
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(5, -5, 5, 0, 7); x.fill();
+      x.fillStyle = '#14122B'; x.beginPath(); x.arc(7, -5, 2.4, 0, 7); x.fill();
+      x.fillStyle = '#FFB38F'; x.beginPath(); x.ellipse(-6, 4, 7, 4.5, -0.4, 0, 7); x.fill();
+      x.restore();
+      x.fillStyle = '#fff'; x.font = '700 44px "Baloo 2", sans-serif'; x.textAlign = 'center'; x.fillText(String(score), W / 2, 68);
+    }
+    loop(function (dt) { tt += dt; if (state === 'play') update(dt); draw(); });
+    reset();
+    overlay('Pulo Alado', 'Toque, clique ou aperte espaço para pular entre os pilares.', 'Jogar', function () { state = 'play'; bird.vy = FL; });
+  }
+
+  /* ---------- 7. Pong ---------- */
+  function pong(st) {
+    var W = 480, H = 360, c = mk('canvas', { width: W, height: H }), x = c.getContext('2d');
+    st.style.touchAction = 'none'; st.appendChild(c);
+    var P = { y: H / 2, h: 70 }, C = { y: H / 2, h: 70 }, ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 8 };
+    var pts = 0, miss = 0, running = false, keys = {};
+    function serve(dir) {
+      var a = (Math.random() - 0.5) * 0.8, s = 260;
+      ball.x = W / 2; ball.y = H / 2; ball.vx = dir * Math.cos(a) * s; ball.vy = Math.sin(a) * s;
+    }
+    function reset() { pts = 0; miss = 0; P.y = C.y = H / 2; setScore(0); serve(1); }
+    function aim(e) { var r = c.getBoundingClientRect(); P.y = (e.clientY - r.top) * H / r.height; }
+    on(c, 'pointermove', aim); on(c, 'pointerdown', aim);
+    on(document, 'keydown', function (e) {
+      var k = e.key.toLowerCase();
+      if (k === 'arrowup' || k === 'arrowdown' || k === 'w' || k === 's') { keys[k] = true; e.preventDefault(); }
+    });
+    on(document, 'keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+    function update(dt) {
+      if (keys.arrowup || keys.w) P.y -= 340 * dt;
+      if (keys.arrowdown || keys.s) P.y += 340 * dt;
+      P.y = Math.max(P.h / 2, Math.min(H - P.h / 2, P.y));
+      var target = ball.vx > 0 ? ball.y : H / 2, sp = Math.min(300, 190 + pts * 8) * dt;
+      C.y += Math.max(-sp, Math.min(sp, target - C.y));
+      C.y = Math.max(C.h / 2, Math.min(H - C.h / 2, C.y));
+      ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+      if (ball.y < ball.r) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
+      if (ball.y > H - ball.r) { ball.y = H - ball.r; ball.vy = -Math.abs(ball.vy); }
+      if (ball.vx < 0 && ball.x - ball.r <= 34 && ball.x > 12 && Math.abs(ball.y - P.y) <= P.h / 2 + ball.r) {
+        ball.vx = Math.min(620, Math.abs(ball.vx) * 1.06); ball.vy += (ball.y - P.y) * 4; ball.x = 34 + ball.r;
+      }
+      if (ball.vx > 0 && ball.x + ball.r >= W - 34 && ball.x < W - 12 && Math.abs(ball.y - C.y) <= C.h / 2 + ball.r) {
+        ball.vx = -Math.min(620, Math.abs(ball.vx) * 1.06); ball.vy += (ball.y - C.y) * 4; ball.x = W - 34 - ball.r;
+      }
+      if (ball.x < -10) {
+        miss++;
+        if (miss >= 3) { running = false; overlay('Fim de jogo', 'Pontos: ' + pts, 'Jogar de novo', function () { reset(); running = true; }); } else serve(1);
+      } else if (ball.x > W + 10) { pts++; setScore(pts); serve(-1); }
+    }
+    function draw() {
+      x.fillStyle = '#14122B'; x.fillRect(0, 0, W, H);
+      x.fillStyle = 'rgba(255,255,255,.18)'; for (var y = 8; y < H; y += 24) x.fillRect(W / 2 - 2, y, 4, 12);
+      x.fillStyle = '#5CF2C4'; rr(x, 24, P.y - P.h / 2, 10, P.h, 5);
+      x.fillStyle = '#FF5C8A'; rr(x, W - 34, C.y - C.h / 2, 10, C.h, 5);
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(ball.x, ball.y, ball.r, 0, 7); x.fill();
+      x.fillStyle = '#A3A0CC'; x.font = '700 15px Nunito, sans-serif'; x.textAlign = 'center';
+      x.fillText('Vidas: ' + (3 - miss), W / 2, 24);
+    }
+    loop(function (dt) { if (running) update(dt); draw(); });
+    reset();
+    overlay('Pong', 'Arraste o dedo ou use as setas. Cada bola que passa custa uma vida.', 'Jogar', function () { running = true; });
+  }
+
+  /* ---------- 8. Acerte o Alvo ---------- */
+  function alvo(st) {
+    var area = mk('div', { 'class': 'arena' }), hud = mk('div', { 'class': 'hud' }), tgt = mk('button', { 'class': 'target', type: 'button', 'aria-label': 'Alvo' });
+    area.appendChild(hud); area.appendChild(tgt); st.appendChild(area);
+    var hits, left, running = false;
+    function place() {
+      var size = Math.max(38, 72 - hits * 1.2), aw = area.clientWidth, ah = area.clientHeight;
+      tgt.style.width = tgt.style.height = size + 'px';
+      tgt.style.left = (8 + rnd(Math.max(1, aw - size - 16))) + 'px';
+      tgt.style.top = (34 + rnd(Math.max(1, ah - size - 44))) + 'px';
+    }
+    function showHud() { hud.textContent = 'Tempo ' + Math.max(0, left).toFixed(1) + ' s'; }
+    function start() { hits = 0; left = 30; setScore(0); showHud(); tgt.hidden = false; place(); running = true; }
+    tgt.addEventListener('pointerdown', function (e) { e.preventDefault(); if (!running) return; hits++; setScore(hits); place(); });
+    every(function () {
+      if (!running) return;
+      left -= 0.1; showHud();
+      if (left <= 0) { running = false; tgt.hidden = true; overlay('Tempo esgotado', 'Acertos: ' + hits, 'Jogar de novo', start); }
+    }, 100);
+    hits = 0; left = 30; showHud(); tgt.hidden = true;
+    overlay('Acerte o Alvo', 'Toque nos alvos o mais rápido que puder. São 30 segundos.', 'Começar', start);
+  }
+
+  /* ---------- catálogo ---------- */
+  var T = function (inner) { return '<svg viewBox="0 0 120 80" aria-hidden="true" preserveAspectRatio="xMidYMid slice">' + inner + '</svg>'; };
+  var GAMES = [
+    { id: 'cobrinha', name: 'Cobrinha', cat: 'Arcade', c1: '#17B890', c2: '#0B7A63', run: snake,
+      how: 'Setas ou WASD para virar. No celular, deslize o dedo. Coma as bolinhas e não bata em você mesmo.',
+      thumb: T('<path d="M20 58H72V30H96" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="96" cy="30" r="2" fill="#0B7A63"/><circle cx="30" cy="24" r="6" fill="#FFD84D"/>') },
+    { id: 'velha', name: 'Jogo da Velha', cat: 'Clássicos', c1: '#FF5C8A', c2: '#C2275A', run: velha,
+      how: 'Toque numa casa para marcar X. Faça três em linha antes da máquina.',
+      thumb: T('<path d="M50 12V68M70 12V68M30 32H90M30 50H90" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M34 16l12 12M46 16L34 28" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="60" cy="41" r="6" fill="none" stroke="#FFD84D" stroke-width="4"/><circle cx="80" cy="59" r="6" fill="none" stroke="#FFD84D" stroke-width="4"/>') },
+    { id: 'memoria', name: 'Memória', cat: 'Puzzle', c1: '#FFB020', c2: '#E0710B', run: memoria,
+      how: 'Vire duas cartas por vez e encontre os 8 pares. Acertos valem 100 pontos, erros tiram 5.',
+      thumb: T('<rect x="20" y="14" width="36" height="52" rx="7" fill="#fff"/><rect x="64" y="14" width="36" height="52" rx="7" fill="#fff" fill-opacity=".4"/><circle cx="38" cy="40" r="9" fill="#FF5C8A"/><path d="M82 32l8 14h-16z" fill="#fff" fill-opacity=".7"/>') },
+    { id: '2048', name: '2048', cat: 'Puzzle', c1: '#4F9DFF', c2: '#2B5FD1', run: g2048,
+      how: 'Setas, WASD ou deslize para juntar números iguais e chegar ao 2048.',
+      thumb: T('<rect x="22" y="12" width="34" height="26" rx="6" fill="#fff"/><rect x="64" y="12" width="34" height="26" rx="6" fill="#FFD84D"/><rect x="22" y="44" width="34" height="26" rx="6" fill="#FF7A45"/><rect x="64" y="44" width="34" height="26" rx="6" fill="#fff" fill-opacity=".35"/><g font-family="Baloo 2, sans-serif" font-weight="700" font-size="17" text-anchor="middle" fill="#16142E"><text x="39" y="31">2</text><text x="81" y="31">4</text><text x="39" y="63" fill="#fff">8</text></g>') },
+    { id: 'tijolos', name: 'Quebra-Tijolos', cat: 'Arcade', c1: '#B36BFF', c2: '#6D2FD1', run: tijolos,
+      how: 'Mova o mouse ou o dedo para guiar a barra. Toque para lançar a bola e derrubar todos os tijolos.',
+      thumb: T('<g fill="#fff"><rect x="14" y="10" width="28" height="9" rx="3"/><rect x="46" y="10" width="28" height="9" rx="3" fill-opacity=".55"/><rect x="78" y="10" width="28" height="9" rx="3"/><rect x="14" y="23" width="28" height="9" rx="3" fill-opacity=".55"/><rect x="46" y="23" width="28" height="9" rx="3"/><rect x="78" y="23" width="28" height="9" rx="3" fill-opacity=".55"/></g><circle cx="70" cy="50" r="4" fill="#FFD84D"/><rect x="40" y="66" width="38" height="6" rx="3" fill="#fff"/>') },
+    { id: 'pulo', name: 'Pulo Alado', cat: 'Arcade', c1: '#6B5CF5', c2: '#E86D9B', run: pulo,
+      how: 'Toque, clique ou aperte espaço para pular. Passe entre os pilares sem encostar.',
+      thumb: T('<rect x="70" y="0" width="20" height="26" fill="#2B2670"/><rect x="66" y="26" width="28" height="9" rx="3" fill="#4A42B5"/><rect x="70" y="54" width="20" height="26" fill="#2B2670"/><rect x="66" y="46" width="28" height="9" rx="3" fill="#4A42B5"/><circle cx="34" cy="42" r="12" fill="#FF7A45"/><path d="M46 40l9 4-9 4z" fill="#FFD84D"/><circle cx="38" cy="38" r="4" fill="#fff"/><circle cx="39.5" cy="38" r="2" fill="#16142E"/>') },
+    { id: 'pong', name: 'Pong', cat: 'Clássicos', c1: '#2BC4D9', c2: '#0E7C95', run: pong,
+      how: 'Arraste o dedo ou use as setas para mover a barra. Cada bola que passa custa uma vida.',
+      thumb: T('<g fill="#fff"><rect x="16" y="22" width="7" height="30" rx="3"/><rect x="97" y="30" width="7" height="30" rx="3" fill-opacity=".6"/><circle cx="62" cy="40" r="5"/><rect x="58" y="6" width="4" height="9" rx="2" fill-opacity=".4"/><rect x="58" y="22" width="4" height="9" rx="2" fill-opacity=".4"/><rect x="58" y="49" width="4" height="9" rx="2" fill-opacity=".4"/><rect x="58" y="65" width="4" height="9" rx="2" fill-opacity=".4"/></g>') },
+    { id: 'alvo', name: 'Acerte o Alvo', cat: 'Reflexo', c1: '#FF7A45', c2: '#D13F1B', run: alvo,
+      how: 'Toque nos alvos o mais rápido que puder. Eles diminuem a cada acerto. Você tem 30 segundos.',
+      thumb: T('<circle cx="60" cy="40" r="30" fill="#fff"/><circle cx="60" cy="40" r="22" fill="#FF5C8A"/><circle cx="60" cy="40" r="14" fill="#fff"/><circle cx="60" cy="40" r="6" fill="#FF5C8A"/>') }
+  ];
+
+  /* ---------- tela inicial ---------- */
+  var q = '', cat = 'Todos';
+  var norm = function (s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+  var cats = ['Todos'];
+  GAMES.forEach(function (g) { if (cats.indexOf(g.cat) < 0) cats.push(g.cat); });
+  $('#lead').textContent = GAMES.length + ' jogos rápidos que rodam direto no navegador, no computador ou no celular.';
+
+  function renderChips() {
+    var box = $('#chips'); box.innerHTML = '';
+    cats.forEach(function (n) {
+      var b = mk('button', { 'class': 'chip', type: 'button', 'aria-pressed': String(n === cat) }); b.textContent = n;
+      b.onclick = function () { cat = n; renderChips(); renderGrid(); };
+      box.appendChild(b);
+    });
+  }
+  function renderGrid() {
+    grid.innerHTML = '';
+    var list = GAMES.filter(function (g) { return (cat === 'Todos' || g.cat === cat) && norm(g.name).indexOf(norm(q)) >= 0; });
+    if (!list.length) { grid.appendChild(mk('p', { 'class': 'empty' }, 'Nenhum jogo com esse nome. Tente outra busca.')); return; }
+    list.forEach(function (g) {
+      var rec = store.get(g.id);
+      var a = mk('a', { 'class': 'card', href: '#' + g.id });
+      a.innerHTML = '<span class="thumb" style="background:linear-gradient(135deg,' + g.c1 + ',' + g.c2 + ')">' + g.thumb + '</span>' +
+        '<span class="meta"><strong></strong><span class="tag"></span></span><span class="rec"></span>';
+      a.querySelector('strong').textContent = g.name;
+      a.querySelector('.tag').textContent = g.cat;
+      a.querySelector('.rec').textContent = rec ? 'Recorde: ' + rec : 'Ainda sem recorde';
+      grid.appendChild(a);
+    });
+  }
+  $('#q').addEventListener('input', function (e) { q = e.target.value; renderGrid(); });
+
+  /* ---------- navegação ---------- */
+  function openGame(g) {
+    stopGame(); current = g; best = store.get(g.id); score = 0;
+    $('#gtitle').textContent = g.name; $('#how').textContent = g.how;
+    scoreEl.textContent = 0; bestEl.textContent = best;
+    home.hidden = true; play.hidden = false; window.scrollTo(0, 0);
+    g.run(stage);
+  }
+  function showHome() { stopGame(); current = null; play.hidden = true; home.hidden = false; renderGrid(); }
+  function route() {
+    var id = location.hash.slice(1), g = GAMES.filter(function (x) { return x.id === id; })[0];
+    if (g) openGame(g); else showHome();
+  }
+  $('#back').onclick = function () { location.hash = ''; };
+  $('#restart').onclick = function () { if (current) openGame(current); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && current) location.hash = ''; });
+  window.addEventListener('hashchange', route);
+
+  renderChips(); renderGrid(); route();
+})();
+</script>
+</body>
+</html>
